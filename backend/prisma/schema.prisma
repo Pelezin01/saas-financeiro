@@ -1,0 +1,157 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+model User {
+  id        String        @id @default(uuid())
+  email     String        @unique
+  password  String        // Hash da senha
+  name      String
+  createdAt DateTime      @default(now())
+  updatedAt DateTime      @updatedAt
+  companies CompanyUser[]
+}
+
+model Company {
+  id                    String                 @id @default(uuid())
+  name                  String
+  document              String?                // CNPJ
+  createdAt             DateTime               @default(now())
+  users                 CompanyUser[]
+  accounts              Account[]
+  categories            Category[]
+  transactions          Transaction[]
+  invoices              Invoice[]
+  recurringTransactions RecurringTransaction[]
+}
+
+// Controle de Permissões Multi-empresa (RBAC)
+model CompanyUser {
+  id        String   @id @default(uuid())
+  userId    String
+  companyId String
+  role      Role     @default(VIEWER)
+  createdAt DateTime @default(now())
+
+  user      User     @relation(fields: [userId], references: [id])
+  company   Company  @relation(fields: [companyId], references: [id])
+
+  @@unique([userId, companyId])
+}
+
+enum Role {
+  ADMIN
+  FINANCE
+  VIEWER
+}
+
+model Account {
+  id           String        @id @default(uuid())
+  companyId    String
+  name         String        // 'Conta Bradesco', 'Caixinha'
+  type         AccountType
+  balance      Decimal       @default(0.00) // Consolidado
+  createdAt    DateTime      @default(now())
+  
+  company      Company       @relation(fields: [companyId], references: [id])
+  transactions Transaction[]
+}
+
+enum AccountType {
+  BANK
+  CASH
+  WALLET
+}
+
+model Category {
+  id                    String                 @id @default(uuid())
+  companyId             String
+  name                  String
+  type                  TransactionType
+  createdAt             DateTime               @default(now())
+
+  company               Company                @relation(fields: [companyId], references: [id])
+  transactions          Transaction[]
+  recurringTransactions RecurringTransaction[]
+}
+
+enum TransactionType {
+  INCOME  // Receita
+  EXPENSE // Despesa
+}
+
+// Entradas e Saídas já realizadas (Fluxo de Caixa)
+model Transaction {
+  id          String            @id @default(uuid())
+  companyId   String
+  accountId   String
+  categoryId  String
+  type        TransactionType
+  amount      Decimal
+  date        DateTime          // Data em que ocorreu
+  description String
+  status      TransactionStatus // PENDING, PAID, CANCELLED
+  
+  // Opcionais
+  contactName String?           // Cliente ou Fornecedor
+  receiptUrl  String?
+  notes       String?
+  deletedAt   DateTime?         // Soft Delete
+
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  company  Company  @relation(fields: [companyId], references: [id])
+  account  Account  @relation(fields: [accountId], references: [id])
+  category Category @relation(fields: [categoryId], references: [id])
+}
+
+enum TransactionStatus {
+  PENDING
+  PAID
+  CANCELLED
+}
+
+// Contas a Pagar e Receber futuras
+model Invoice {
+  id          String            @id @default(uuid())
+  companyId   String
+  type        TransactionType
+  amount      Decimal
+  dueDate     DateTime          // Data de vencimento
+  description String
+  status      TransactionStatus @default(PENDING)
+  contactName String? 
+  
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  company Company @relation(fields: [companyId], references: [id])
+}
+
+model RecurringTransaction {
+  id          String          @id @default(uuid())
+  companyId   String
+  categoryId  String
+  type        TransactionType
+  amount      Decimal
+  description String
+  frequency   Frequency
+  nextRunDate DateTime        // Dia de gerar a próxima cobrança/fatura
+  active      Boolean         @default(true)
+
+  createdAt   DateTime @default(now())
+
+  company  Company  @relation(fields: [companyId], references: [id])
+  category Category @relation(fields: [categoryId], references: [id])
+}
+
+enum Frequency {
+  WEEKLY
+  MONTHLY
+  YEARLY
+}

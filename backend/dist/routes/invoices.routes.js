@@ -1,0 +1,11 @@
+"use strict";
+Object.defineProperty(exports, "__esModule", { value: true });
+const express_1 = require("express");
+const invoices_controller_1 = require("../controllers/invoices.controller");
+const requireAuthAndCompany_1 = require("../middlewares/requireAuthAndCompany");
+const router = (0, express_1.Router)();
+router.use(requireAuthAndCompany_1.requireAuthAndCompany);
+router.get('/', invoices_controller_1.getInvoices);
+router.post('/', invoices_controller_1.createInvoice);
+router.post('/:id/pay', invoices_controller_1.markAsPaid);
+exports.default = router;
